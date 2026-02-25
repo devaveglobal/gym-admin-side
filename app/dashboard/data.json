@@ -1,0 +1,134 @@
+{
+  "trainers": [
+    {
+      "id": "t1",
+      "name": "John Doe",
+      "email": "john@example.com",
+      "specialization": "Bodybuilding",
+      "fixedPrice": 1500,
+      "traineesCount": 3,
+      "joiningDate": "2025-01-15"
+    },
+    {
+      "id": "t2",
+      "name": "Jane Smith",
+      "email": "jane@example.com",
+      "specialization": "Fat Loss",
+      "fixedPrice": 1200,
+      "traineesCount": 2,
+      "joiningDate": "2025-02-01"
+    }
+  ],
+  "trainees": [
+    {
+      "id": "tr1",
+      "name": "Mike Tyson",
+      "email": "mike@example.com",
+      "trainerId": "t1",
+      "fees": 5000,
+      "status": "Paid",
+      "plan": "Bodybuilding",
+      "joiningDate": "2025-01-10"
+    },
+    {
+      "id": "tr2",
+      "name": "Sarah Connor",
+      "email": "sarah@example.com",
+      "trainerId": "t2",
+      "fees": 4000,
+      "status": "Pending",
+      "plan": "Fat Loss",
+      "joiningDate": "2025-02-15"
+    },
+    {
+      "id": "tr3",
+      "name": "Leo Messi",
+      "email": "leo@example.com",
+      "trainerId": "t1",
+      "fees": 6000,
+      "status": "Paid",
+      "plan": "Weight Gain",
+      "joiningDate": "2025-02-20"
+    },
+    {
+      "id": "tr4",
+      "name": "Cristiano Ronaldo",
+      "email": "cr7@example.com",
+      "trainerId": "t1",
+      "fees": 8000,
+      "status": "Paid",
+      "plan": "Hypertrophy",
+      "joiningDate": "2025-01-05"
+    }
+  ],
+  "inventory": [
+    {
+      "id": "i1",
+      "name": "Whey Protein",
+      "category": "Supplements",
+      "stock": 25,
+      "price": 5500,
+      "unit": "kg"
+    },
+    {
+      "id": "i2",
+      "name": "Creatine Monohydrate",
+      "category": "Supplements",
+      "stock": 10,
+      "price": 3000,
+      "unit": "300g"
+    },
+    {
+      "id": "i3",
+      "name": "Dumbbell Set",
+      "category": "Equipment",
+      "stock": 5,
+      "price": 15000,
+      "unit": "Set"
+    }
+  ],
+  "finance": {
+    "totalRevenue": 15000,
+    "trainerFees": 3500,
+    "netProfit": 11500,
+    "transactions": [
+      {
+        "id": "pay1",
+        "user": "Mike Tyson",
+        "amount": 5000,
+        "date": "2025-05-10",
+        "type": "Fee"
+      },
+      {
+        "id": "pay2",
+        "user": "Leo Messi",
+        "amount": 6000,
+        "date": "2025-05-12",
+        "type": "Fee"
+      },
+      {
+        "id": "com1",
+        "user": "John Doe",
+        "amount": 1500,
+        "date": "2025-05-15",
+        "type": "Trainer Fee"
+      }
+    ]
+  },
+  "plans": [
+    {
+      "id": "p1",
+      "title": "Fat Loss Pro",
+      "type": "Diet",
+      "goal": "Fat Loss",
+      "duration": "12 Weeks"
+    },
+    {
+      "id": "p2",
+      "title": "Hypertrophy Max",
+      "type": "Workout",
+      "goal": "Bodybuilding",
+      "duration": "8 Weeks"
+    }
+  ]
+}
