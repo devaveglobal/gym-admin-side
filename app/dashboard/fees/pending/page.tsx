@@ -17,10 +17,21 @@ import { IconUser, IconAlertCircle, IconCheck } from "@tabler/icons-react";
 import data from "../../data.json";
 import { toast } from "sonner";
 
-export default function PendingFeesPage() {
-  const [trainees, setTrainees] = useState(data.trainees);
+interface Trainee {
+  id: string;
+  name: string;
+  email: string;
+  trainerId: string;
+  fees: number;
+  status: string;
+  plan: string;
+  joiningDate: string;
+}
 
-  const checkStatus = (joiningDate, currentStatus) => {
+export default function PendingFeesPage() {
+  const [trainees, setTrainees] = useState<Trainee[]>(data.trainees);
+
+  const checkStatus = (joiningDate: string, currentStatus: string) => {
     const joinDate = new Date(joiningDate);
     const now = new Date();
     const diffTime = Math.abs(now.getTime() - joinDate.getTime());
@@ -31,12 +42,12 @@ export default function PendingFeesPage() {
     return diffDays >= 30 || currentStatus === "Pending";
   };
 
-  const pendingTrainees = trainees.filter((t) =>
+  const pendingTrainees = trainees.filter((t: Trainee) =>
     checkStatus(t.joiningDate, t.status),
   );
 
-  const markAsPaid = (id) => {
-    const updatedTrainees = trainees.map((t) => {
+  const markAsPaid = (id: string) => {
+    const updatedTrainees = trainees.map((t: Trainee) => {
       if (t.id === id) {
         // Reset joining date to today to start next month cycle
         return {
