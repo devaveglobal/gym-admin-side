@@ -26,16 +26,29 @@ export default function LoginPage() {
     e.preventDefault();
     setIsLoading(true);
 
-    // Simulate login
-    setTimeout(() => {
-      if (email === "owner@gym.com" && password === "password") {
+    try {
+      const response = await fetch("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        localStorage.setItem("token", data.data.accessToken);
         toast.success("Login successful");
         router.push("/dashboard");
       } else {
-        toast.error("Invalid credentials");
+        toast.error(data.message || "Invalid credentials");
       }
+    } catch (error) {
+      toast.error("An error occurred during login");
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
 
   return (

@@ -1,11 +1,15 @@
 "use client";
 
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { toast } from "sonner";
 import { useState } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -23,44 +27,64 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import {
-  IconPlus,
-  IconUser,
-  IconMail,
-  IconChartLine,
-} from "@tabler/icons-react";
-import data from "../data.json";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { IconPlus, IconUser } from "@tabler/icons-react";
 
 export default function TrainersPage() {
-  const [trainers, setTrainers] = useState(data.trainers);
+  const queryClient = useQueryClient();
   const [newTrainer, setNewTrainer] = useState({
     name: "",
     email: "",
-    specialization: "",
-    fixedPrice: "",
-    joiningDate: new Date().toISOString().split("T")[0],
+    specialty: "",
+    fees: "",
+    experience: 5,
+    level: "intermediate",
+    availability: [{ day: "Monday", from: "09:00", to: "17:00" }],
   });
 
-  const addTrainer = () => {
-    const trainer = {
-      id: `t${trainers.length + 1}`,
-      name: newTrainer.name,
-      email: newTrainer.email,
-      specialization: newTrainer.specialization,
-      fixedPrice: Number(newTrainer.fixedPrice),
-      joiningDate: newTrainer.joiningDate,
-      traineesCount: 0,
-    };
-    setTrainers([...trainers, trainer]);
-    setNewTrainer({
-      name: "",
-      email: "",
-      specialization: "",
-      fixedPrice: "",
-      joiningDate: new Date().toISOString().split("T")[0],
-    });
-  };
+  const { data: trainersData, isLoading: trainersLoading } = useQuery({
+    queryKey: ["trainers"],
+    queryFn: () => api.get("/api/admin/trainers"),
+    select: (data: any) =>
+      data.data.map((t: any) => ({
+        id: t._id,
+        name: t.name,
+        email: t.userId?.email,
+        specialization: t.specialty,
+        fixedPrice: t.fees,
+        traineesCount: 0,
+      })),
+  });
+
+  const addTrainerMutation = useMutation({
+    mutationFn: (data: any) => api.post("/api/admin/create-trainer", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["trainers"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
+      toast.success("Trainer added successfully");
+      setNewTrainer({
+        name: "",
+        email: "",
+        specialty: "",
+        fees: "",
+        experience: 5,
+        level: "intermediate",
+        availability: [{ day: "Monday", from: "09:00", to: "17:00" }],
+      });
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to add trainer");
+    },
+  });
+
+  const trainers = trainersData || [];
+  const loading = trainersLoading;
 
   return (
     <SidebarProvider
@@ -118,16 +142,17 @@ export default function TrainersPage() {
                     />
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="specialization" className="text-right">
-                      Specialization
+                    <Label htmlFor="specialty" className="text-right">
+                      Specialty
                     </Label>
                     <Input
-                      id="specialization"
-                      value={newTrainer.specialization}
-                      onChange={(e) =>
+                      id="specialty"
+                      placeholder="e.g. Bodybuilding, Yoga"
+                      value={newTrainer.specialty}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                         setNewTrainer({
                           ...newTrainer,
-                          specialization: e.target.value,
+                          specialty: e.target.value,
                         })
                       }
                       className="col-span-3 bg-zinc-900 border-zinc-700"
@@ -136,20 +161,20 @@ export default function TrainersPage() {
                   <div className="grid gap-2">
                     <div className="grid grid-cols-4 items-center gap-4">
                       <Label
-                        htmlFor="fixedPrice"
+                        htmlFor="fees"
                         className="text-right whitespace-nowrap"
                       >
-                        Fixed Fee
+                        Fees
                       </Label>
                       <Input
-                        id="fixedPrice"
+                        id="fees"
                         type="number"
-                        placeholder="e.g. 1500"
-                        value={newTrainer.fixedPrice}
-                        onChange={(e) =>
+                        placeholder="e.g. 50"
+                        value={newTrainer.fees}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                           setNewTrainer({
                             ...newTrainer,
-                            fixedPrice: e.target.value,
+                            fees: e.target.value,
                           })
                         }
                         className="col-span-3 bg-zinc-900 border-zinc-700"
@@ -160,29 +185,121 @@ export default function TrainersPage() {
                     </p>
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="joiningDate" className="text-right">
-                      Joining Date
+                    <Label htmlFor="experience" className="text-right">
+                      Experience
                     </Label>
                     <Input
-                      id="joiningDate"
-                      type="date"
-                      value={newTrainer.joiningDate}
+                      id="experience"
+                      type="number"
+                      value={newTrainer.experience}
                       onChange={(e) =>
-                        setNewTrainer({
-                          ...newTrainer,
-                          joiningDate: e.target.value,
-                        })
+                        setNewTrainer({ ...newTrainer, experience: Number(e.target.value) })
                       }
-                      className="col-span-3 bg-zinc-900 border-zinc-700 text-zinc-100"
+                      className="col-span-3 bg-zinc-900 border-zinc-700"
                     />
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="level" className="text-right">
+                      Level
+                    </Label>
+                    <Select
+                      value={newTrainer.level}
+                      onValueChange={(v) => setNewTrainer({ ...newTrainer, level: v })}
+                    >
+                      <SelectTrigger className="col-span-3 bg-zinc-900 border-zinc-700">
+                        <SelectValue placeholder="Select Level" />
+                      </SelectTrigger>
+                      <SelectContent className="bg-zinc-950 border-zinc-800 text-zinc-100">
+                        <SelectItem value="beginner">Beginner</SelectItem>
+                        <SelectItem value="intermediate">Intermediate</SelectItem>
+                        <SelectItem value="advanced">Advanced</SelectItem>
+                        <SelectItem value="expert">Expert</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid grid-cols-4 items-start gap-4">
+                    <Label className="text-right pt-2">Availability</Label>
+                    <div className="col-span-3 space-y-2">
+                      {newTrainer.availability.map((avail, index) => (
+                        <div key={index} className="grid grid-cols-3 gap-2 relative group">
+                          <Select
+                            value={avail.day}
+                            onValueChange={(v) => {
+                              const newAvail = [...newTrainer.availability];
+                              newAvail[index] = { ...newAvail[index], day: v };
+                              setNewTrainer({ ...newTrainer, availability: newAvail });
+                            }}
+                          >
+                            <SelectTrigger className="bg-zinc-900 border-zinc-700 text-[10px] h-8">
+                              <SelectValue placeholder="Day" />
+                            </SelectTrigger>
+                            <SelectContent className="bg-zinc-950 border-zinc-800 text-zinc-100">
+                              {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((d) => (
+                                <SelectItem key={d} value={d}>{d}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Input
+                            type="time"
+                            value={avail.from}
+                            onChange={(e) => {
+                              const newAvail = [...newTrainer.availability];
+                              newAvail[index] = { ...newAvail[index], from: e.target.value };
+                              setNewTrainer({ ...newTrainer, availability: newAvail });
+                            }}
+                            className="bg-zinc-900 border-zinc-700 text-xs [color-scheme:dark]"
+                          />
+                          <div className="flex gap-2">
+                            <Input
+                              type="time"
+                              value={avail.to}
+                              onChange={(e) => {
+                                const newAvail = [...newTrainer.availability];
+                                newAvail[index] = { ...newAvail[index], to: e.target.value };
+                                setNewTrainer({ ...newTrainer, availability: newAvail });
+                              }}
+                              className="bg-zinc-900 border-zinc-700 text-xs flex-1 [color-scheme:dark]"
+                            />
+                            {newTrainer.availability.length > 1 && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  const newAvail = newTrainer.availability.filter((_, i) => i !== index);
+                                  setNewTrainer({ ...newTrainer, availability: newAvail });
+                                }}
+                                className="h-8 w-8 text-zinc-500 hover:text-rose-400"
+                              >
+                                <IconPlus className="h-3 w-3 rotate-45" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setNewTrainer({
+                          ...newTrainer,
+                          availability: [...newTrainer.availability, { day: "", from: "", to: "" }]
+                        })}
+                        className="w-full border-zinc-800 bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-white h-7 text-[10px]"
+                      >
+                        <IconPlus className="mr-1 h-3 w-3" /> Add Slot
+                      </Button>
+                    </div>
                   </div>
                 </div>
                 <DialogFooter>
                   <Button
-                    onClick={addTrainer}
+                    onClick={() => addTrainerMutation.mutate({
+                      ...newTrainer,
+                      fees: Number(newTrainer.fees),
+                    })}
                     className="bg-primary text-primary-foreground hover:bg-primary/90"
+                    disabled={addTrainerMutation.isPending}
                   >
-                    Save Trainer
+                    {addTrainerMutation.isPending ? "Saving..." : "Save Trainer"}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -195,17 +312,17 @@ export default function TrainersPage() {
                 <TableRow className="border-zinc-800 hover:bg-transparent">
                   <TableHead className="text-zinc-400">Trainer</TableHead>
                   <TableHead className="text-zinc-400">
-                    Specialization
+                    Specialty
                   </TableHead>
                   <TableHead className="text-zinc-400">Trainees</TableHead>
-                  <TableHead className="text-zinc-400">Fixed Fee</TableHead>
+                  <TableHead className="text-zinc-400">Fees</TableHead>
                   <TableHead className="text-zinc-400 text-right">
                     Actions
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {trainers.map((trainer) => (
+                {trainers.map((trainer: any) => (
                   <TableRow
                     key={trainer.id}
                     className="border-zinc-800 hover:bg-zinc-800/30 transition-colors group"
@@ -227,9 +344,6 @@ export default function TrainersPage() {
                       <span className="inline-flex items-center rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-400 border border-blue-500/20">
                         {trainer.specialization}
                       </span>
-                    </TableCell>
-                    <TableCell className="text-zinc-300">
-                      {trainer.traineesCount}
                     </TableCell>
                     <TableCell className="text-zinc-300">
                       Rs. {trainer.fixedPrice}

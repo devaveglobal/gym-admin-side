@@ -14,64 +14,80 @@ import {
   IconArrowUpRight,
   IconWallet,
 } from "@tabler/icons-react";
-import data from "./data.json";
 import { ChartAreaInteractive } from "@/components/chart-area-interactive";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { toast } from "sonner";
 
 export default function DashboardPage() {
-  const stats = [
-    {
-      title: "Total Trainees",
-      value: data.trainees.length,
-      icon: IconUsers,
-      color: "text-blue-400",
-      bg: "bg-blue-400/10",
-      trend: "+12% this month",
-      url: "/dashboard/trainees",
-    },
-    {
-      title: "Active Trainers",
-      value: data.trainers.length,
-      icon: IconUserCheck,
-      color: "text-emerald-400",
-      bg: "bg-emerald-400/10",
-      trend: "All active",
-      url: "/dashboard/trainers",
-    },
-    {
-      title: "Low Stock Items",
-      value: data.inventory.filter((i) => i.stock < 15).length,
-      icon: IconDatabase,
-      color: "text-amber-400",
-      bg: "bg-amber-400/10",
-      trend: "Needs attention",
-      url: "/dashboard/inventory",
-    },
-    {
-      title: "Net Revenue",
-      value: `Rs. ${data.finance.totalRevenue}`,
-      icon: IconReportMoney,
-      color: "text-rose-400",
-      bg: "bg-rose-400/10",
-      trend: "+8.4% growth",
-      url: "/dashboard/finance",
-    },
-    {
-      title: "Pending Fees",
-      value: data.trainees.filter((t) => {
-        const joinDate = new Date(t.joiningDate);
-        const now = new Date();
-        const diffDays = Math.ceil(
-          Math.abs(now.getTime() - joinDate.getTime()) / (1000 * 60 * 60 * 24),
-        );
-        return diffDays >= 30 || t.status === "Pending";
-      }).length,
-      icon: IconWallet,
-      color: "text-amber-500",
-      bg: "bg-amber-500/10",
-      trend: "Immediate action",
-      url: "/dashboard/fees/pending",
-    },
-  ];
+  const { data: statsData, isLoading: statsLoading } = useQuery({
+    queryKey: ["admin-stats"],
+    queryFn: () => api.get("/api/admin/stats"),
+  });
+
+  const { data: traineesData, isLoading: traineesLoading } = useQuery({
+    queryKey: ["trainees"],
+    queryFn: () => api.get("/api/admin/trainees"),
+  });
+
+  if (statsLoading || traineesLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-black">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+      </div>
+    );
+  }
+  console.log(traineesData);
+  const dashboardStats = statsData?.data
+    ? [
+      {
+        title: "Total Trainees",
+        value: statsData.data.totalTrainees,
+        icon: IconUsers,
+        color: "text-blue-400",
+        bg: "bg-blue-400/10",
+        trend: "+12% this month",
+        url: "/dashboard/trainees",
+      },
+      {
+        title: "Active Trainers",
+        value: statsData.data.totalTrainers,
+        icon: IconUserCheck,
+        color: "text-emerald-400",
+        bg: "bg-emerald-400/10",
+        trend: "All active",
+        url: "/dashboard/trainers",
+      },
+      {
+        title: "Net Revenue",
+        value: `Rs. ${statsData.data.totalRevenue}`,
+        icon: IconReportMoney,
+        color: "text-rose-400",
+        bg: "bg-rose-400/10",
+        trend: "+8.4% growth",
+        url: "/dashboard/finance",
+      },
+      {
+        title: "Net Profit",
+        value: `Rs. ${statsData.data.netProfit}`,
+        icon: IconWallet,
+        color: "text-primary",
+        bg: "bg-primary/10",
+        trend: "After trainer fees",
+        url: "/dashboard/finance",
+      },
+    ]
+    : [];
+
+  const recentTrainees = traineesData
+    ? traineesData.data.slice(0, 5).map((t: any) => ({
+      id: t._id,
+      name: t.userId?.name || "Member",
+      plan: t.planId?.title || "N/A",
+      fees: t.fees,
+      status: t.status === "active" ? "Paid" : "Pending",
+    }))
+    : [];
 
   return (
     <SidebarProvider
@@ -96,7 +112,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {stats.map((stat, i) => (
+            {dashboardStats.map((stat, i) => (
               <Link key={i} href={stat.url}>
                 <Card className="border-zinc-800 bg-zinc-900/50 backdrop-blur-sm overflow-hidden relative group hover:border-zinc-700 transition-all cursor-pointer">
                   <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
@@ -140,7 +156,7 @@ export default function DashboardPage() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-6">
-                  {data.trainees.slice(0, 5).map((trainee) => (
+                  {recentTrainees.map((trainee) => (
                     <div
                       key={trainee.id}
                       className="flex items-center gap-4 group"

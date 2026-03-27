@@ -1,11 +1,19 @@
 "use client";
 
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { toast } from "sonner";
 import { useState } from "react";
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+
+import {
+  SidebarInset,
+  SidebarProvider,
+} from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -23,7 +31,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -31,19 +38,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { IconPlus, IconUser, IconLink, IconWallet } from "@tabler/icons-react";
-import data from "../data.json";
-import { toast } from "sonner";
+import { IconPlus, IconUser, IconLink } from "@tabler/icons-react";
 
 export default function TraineesPage() {
-  const [trainees, setTrainees] = useState(data.trainees);
-  const [trainers] = useState(data.trainers);
+  const queryClient = useQueryClient();
   const [newTrainee, setNewTrainee] = useState({
     name: "",
     email: "",
     fees: "",
-    plan: "",
-    joiningDate: new Date().toISOString().split("T")[0],
+    planId: "",
   });
   const [assignment, setAssignment] = useState({
     traineeId: "",
@@ -51,40 +54,66 @@ export default function TraineesPage() {
     trainerFee: "",
   });
 
-  const addTrainee = () => {
-    const trainee = {
-      id: `tr${trainees.length + 1}`,
-      name: newTrainee.name,
-      email: newTrainee.email,
-      fees: Number(newTrainee.fees),
-      plan: newTrainee.plan,
-      status: "Pending",
-      trainerId: "",
-      joiningDate: newTrainee.joiningDate,
-    };
-    setTrainees([...trainees, trainee]);
-    setNewTrainee({
-      name: "",
-      email: "",
-      fees: "",
-      plan: "",
-      joiningDate: new Date().toISOString().split("T")[0],
-    });
-    toast.success("Trainee added successfully");
-  };
+  const { data: traineesData, isLoading: traineesLoading } = useQuery({
+    queryKey: ["trainees"],
+    queryFn: () => api.get("/api/admin/trainees"),
+    select: (data: any) =>
+      data.data.map((t: any) => ({
+        id: t._id,
+        name: t.userId?.name || "Member",
+        email: t.userId?.email,
+        fees: t.fees,
+        plan: t.planId?.title || "N/A",
+        status: t.status === "active" ? "Paid" : "Pending",
+        trainerId: t.trainerId?._id || "",
+        joiningDate: t.joiningDate,
+      })),
+  });
 
-  const assignTrainer = () => {
-    const updatedTrainees = trainees.map((t) => {
-      if (t.id === assignment.traineeId) {
-        return { ...t, trainerId: assignment.trainerId };
-      }
-      return t;
-    });
-    setTrainees(updatedTrainees);
-    toast.success(
-      `Assigned to trainer with Rs. ${assignment.trainerFee} fixed fee`,
-    );
-  };
+  const { data: trainersData } = useQuery({
+    queryKey: ["trainers"],
+    queryFn: () => api.get("/api/admin/trainers"),
+    select: (data: any) => data.map((t: any) => ({ id: t._id, name: t.name })),
+  });
+
+  const { data: plansData } = useQuery({
+    queryKey: ["plans"],
+    queryFn: () => api.get("/api/admin/plans"),
+  });
+
+  const addTraineeMutation = useMutation({
+    mutationFn: (data: any) => api.post("/api/admin/create-trainee", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["trainees"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-stats"] });
+      toast.success("Trainee added successfully");
+      setNewTrainee({
+        name: "",
+        email: "",
+        fees: "",
+        planId: "",
+      });
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to add trainee");
+    },
+  });
+
+  const assignTrainerMutation = useMutation({
+    mutationFn: (data: any) => api.put(`/api/trainee/profile`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["trainees"] });
+      toast.success("Trainer assigned successfully");
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to assign trainer");
+    },
+  });
+
+  const trainees = traineesData || [];
+  const trainers = trainersData || [];
+  const plans = plansData || [];
+  const loading = traineesLoading;
 
   return (
     <SidebarProvider
@@ -125,7 +154,7 @@ export default function TraineesPage() {
                     <div className="grid grid-cols-4 items-center gap-4">
                       <Label className="text-right">Trainee</Label>
                       <Select
-                        onValueChange={(v) =>
+                        onValueChange={(v: string) =>
                           setAssignment({ ...assignment, traineeId: v })
                         }
                       >
@@ -133,7 +162,7 @@ export default function TraineesPage() {
                           <SelectValue placeholder="Select Trainee" />
                         </SelectTrigger>
                         <SelectContent className="bg-zinc-900 border-zinc-700 text-zinc-100">
-                          {trainees.map((t) => (
+                          {trainees.map((t: any) => (
                             <SelectItem key={t.id} value={t.id}>
                               {t.name}
                             </SelectItem>
@@ -144,7 +173,7 @@ export default function TraineesPage() {
                     <div className="grid grid-cols-4 items-center gap-4">
                       <Label className="text-right">Trainer</Label>
                       <Select
-                        onValueChange={(v) =>
+                        onValueChange={(v: string) =>
                           setAssignment({ ...assignment, trainerId: v })
                         }
                       >
@@ -152,7 +181,7 @@ export default function TraineesPage() {
                           <SelectValue placeholder="Select Trainer" />
                         </SelectTrigger>
                         <SelectContent className="bg-zinc-900 border-zinc-700 text-zinc-100">
-                          {trainers.map((t) => (
+                          {trainers.map((t: any) => (
                             <SelectItem key={t.id} value={t.id}>
                               {t.name}
                             </SelectItem>
@@ -169,7 +198,7 @@ export default function TraineesPage() {
                           type="number"
                           placeholder="1500"
                           value={assignment.trainerFee}
-                          onChange={(e) =>
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                             setAssignment({
                               ...assignment,
                               trainerFee: e.target.value,
@@ -185,10 +214,11 @@ export default function TraineesPage() {
                   </div>
                   <DialogFooter>
                     <Button
-                      onClick={assignTrainer}
+                      onClick={() => assignTrainerMutation.mutate(assignment)}
                       className="bg-primary text-primary-foreground hover:bg-primary/90"
+                      disabled={assignTrainerMutation.isPending}
                     >
-                      Confirm Assignment
+                      {assignTrainerMutation.isPending ? "Assigning..." : "Confirm Assignment"}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -212,7 +242,7 @@ export default function TraineesPage() {
                       <Label className="text-right">Name</Label>
                       <Input
                         value={newTrainee.name}
-                        onChange={(e) =>
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                           setNewTrainee({ ...newTrainee, name: e.target.value })
                         }
                         className="col-span-3 bg-zinc-900 border-zinc-700"
@@ -222,7 +252,7 @@ export default function TraineesPage() {
                       <Label className="text-right">Email</Label>
                       <Input
                         value={newTrainee.email}
-                        onChange={(e) =>
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                           setNewTrainee({
                             ...newTrainee,
                             email: e.target.value,
@@ -236,7 +266,7 @@ export default function TraineesPage() {
                       <Input
                         type="number"
                         value={newTrainee.fees}
-                        onChange={(e) =>
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                           setNewTrainee({ ...newTrainee, fees: e.target.value })
                         }
                         className="col-span-3 bg-zinc-900 border-zinc-700"
@@ -245,47 +275,33 @@ export default function TraineesPage() {
                     <div className="grid grid-cols-4 items-center gap-4">
                       <Label className="text-right">Plan</Label>
                       <Select
-                        onValueChange={(v) =>
-                          setNewTrainee({ ...newTrainee, plan: v })
+                        onValueChange={(v: string) =>
+                          setNewTrainee({ ...newTrainee, planId: v })
                         }
                       >
                         <SelectTrigger className="col-span-3 bg-zinc-900 border-zinc-700">
                           <SelectValue placeholder="Select Plan" />
                         </SelectTrigger>
                         <SelectContent className="bg-zinc-900 border-zinc-700 text-white">
-                          <SelectItem value="Weight Loss">
-                            Weight Loss
-                          </SelectItem>
-                          <SelectItem value="Muscle Gain">
-                            Muscle Gain
-                          </SelectItem>
-                          <SelectItem value="Bodybuilding">
-                            Bodybuilding
-                          </SelectItem>
+                          {plans.map((plan: any) => (
+                            <SelectItem key={plan._id} value={plan._id}>
+                              {plan.title}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
-                    </div>
-                    <div className="grid grid-cols-4 items-center gap-4">
-                      <Label className="text-right">Joining Date</Label>
-                      <Input
-                        type="date"
-                        value={newTrainee.joiningDate}
-                        onChange={(e) =>
-                          setNewTrainee({
-                            ...newTrainee,
-                            joiningDate: e.target.value,
-                          })
-                        }
-                        className="col-span-3 bg-zinc-900 border-zinc-700 text-zinc-100"
-                      />
                     </div>
                   </div>
                   <DialogFooter>
                     <Button
-                      onClick={addTrainee}
+                      onClick={() => addTraineeMutation.mutate({
+                        ...newTrainee,
+                        fees: Number(newTrainee.fees)
+                      })}
                       className="bg-primary text-primary-foreground hover:bg-primary/90"
+                      disabled={addTraineeMutation.isPending}
                     >
-                      Save Trainee
+                      {addTraineeMutation.isPending ? "Saving..." : "Save Trainee"}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -293,7 +309,12 @@ export default function TraineesPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 backdrop-blur-sm shadow-2xl overflow-hidden">
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 backdrop-blur-sm shadow-2xl overflow-hidden relative min-h-[400px]">
+            {loading && (
+              <div className="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-10">
+                <span className="text-zinc-400">Loading trainees...</span>
+              </div>
+            )}
             <Table>
               <TableHeader className="bg-zinc-900/80">
                 <TableRow className="border-zinc-800 hover:bg-transparent">
@@ -348,11 +369,10 @@ export default function TraineesPage() {
                     </TableCell>
                     <TableCell>
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${
-                          trainee.status === "Paid"
-                            ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                            : "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                        }`}
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${trainee.status === "Paid"
+                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                          : "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                          }`}
                       >
                         {trainee.status}
                       </span>

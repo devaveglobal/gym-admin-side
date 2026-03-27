@@ -1,11 +1,15 @@
 "use client";
 
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { toast } from "sonner";
 import { useState } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -23,32 +27,57 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { IconPackage, IconPlus, IconBox, IconTrash } from "@tabler/icons-react";
-import data from "../data.json";
-import { toast } from "sonner";
+import { IconPlus, IconPackage, IconBox, IconTrash } from "@tabler/icons-react";
 
 export default function InventoryPage() {
-  const [items, setItems] = useState(data.inventory);
+  const queryClient = useQueryClient();
   const [newItem, setNewItem] = useState({
     name: "",
     category: "",
-    stock: "",
+    quantity: "",
     price: "",
-    unit: "",
+    unit: "pcs",
   });
 
-  const addItem = () => {
-    const item = {
-      id: `i${items.length + 1}`,
-      ...newItem,
-      stock: Number(newItem.stock),
-      price: Number(newItem.price),
-    };
-    setItems([...items, item]);
-    setNewItem({ name: "", category: "", stock: "", price: "", unit: "" });
-    toast.success("Item added to inventory");
-  };
+  const { data: itemsData, isLoading: itemsLoading } = useQuery({
+    queryKey: ["inventory"],
+    queryFn: () => api.get("/api/inventory"),
+    select: (data: any) =>
+      data.data.map((item: any) => ({
+        id: item._id,
+        name: item.name,
+        category: item.category,
+        stock: item.quantity,
+        price: item.price,
+        unit: item.unit,
+      })),
+  });
+
+  const addItemMutation = useMutation({
+    mutationFn: (data: any) => api.post("/api/inventory", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["inventory"] });
+      toast.success("Item added to inventory");
+      setNewItem({ name: "", category: "", quantity: "", price: "", unit: "pcs" });
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to add item");
+    },
+  });
+
+  const deleteItemMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/api/inventory/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["inventory"] });
+      toast.success("Item deleted");
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to delete item");
+    },
+  });
+
+  const items = itemsData || [];
+  const loading = itemsLoading;
 
   return (
     <SidebarProvider
@@ -105,9 +134,9 @@ export default function InventoryPage() {
                     <Label className="text-right">Stock</Label>
                     <Input
                       type="number"
-                      value={newItem.stock}
-                      onChange={(e) =>
-                        setNewItem({ ...newItem, stock: e.target.value })
+                      value={newItem.quantity}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        setNewItem({ ...newItem, quantity: e.target.value })
                       }
                       className="col-span-3 bg-zinc-900 border-zinc-700"
                     />
@@ -117,7 +146,7 @@ export default function InventoryPage() {
                     <Input
                       type="number"
                       value={newItem.price}
-                      onChange={(e) =>
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                         setNewItem({ ...newItem, price: e.target.value })
                       }
                       className="col-span-3 bg-zinc-900 border-zinc-700"
@@ -125,8 +154,16 @@ export default function InventoryPage() {
                   </div>
                 </div>
                 <DialogFooter>
-                  <Button onClick={addItem} className="bg-white text-black">
-                    Save Item
+                  <Button
+                    onClick={() => addItemMutation.mutate({
+                      ...newItem,
+                      stock: Number(newItem.quantity),
+                      price: Number(newItem.price)
+                    })}
+                    className="bg-white text-black"
+                    disabled={addItemMutation.isPending}
+                  >
+                    {addItemMutation.isPending ? "Saving..." : "Save Item"}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -162,7 +199,12 @@ export default function InventoryPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 backdrop-blur-sm shadow-2xl overflow-hidden">
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 backdrop-blur-sm shadow-2xl overflow-hidden relative min-h-[300px]">
+            {loading && (
+              <div className="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-10">
+                <span className="text-zinc-400">Updating...</span>
+              </div>
+            )}
             <Table>
               <TableHeader className="bg-zinc-900/80">
                 <TableRow className="border-zinc-800 hover:bg-transparent">
@@ -176,7 +218,7 @@ export default function InventoryPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((item) => (
+                {items.map((item: any) => (
                   <TableRow
                     key={item.id}
                     className="border-zinc-800 hover:bg-zinc-800/30 transition-colors"
@@ -203,7 +245,9 @@ export default function InventoryPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="text-zinc-500 hover:text-rose-400"
+                        onClick={() => deleteItemMutation.mutate(item.id)}
+                        disabled={deleteItemMutation.isPending}
+                        className="text-zinc-500 hover:text-rose-400 disabled:opacity-50"
                       >
                         <IconTrash className="h-4 w-4" />
                       </Button>

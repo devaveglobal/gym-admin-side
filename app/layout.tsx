@@ -25,18 +25,23 @@ export const metadata: Metadata = {
   ],
 };
 
+import { Providers } from "@/components/providers";
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" suppressHydrationWarning className="dark">
       <body
+      suppressHydrationWarning
         className={`${outfit.variable} ${jetbrainsMono.variable} font-sans antialiased bg-black text-white`}
       >
-        {children}
-        <Toaster position="top-center" richColors />
+        <Providers>
+          {children}
+          <Toaster position="top-center" richColors />
+        </Providers>
       </body>
     </html>
   );

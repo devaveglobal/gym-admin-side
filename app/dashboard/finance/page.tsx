@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { toast } from "sonner";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
@@ -18,10 +20,27 @@ import {
   IconArrowDownLeft,
   IconReportMoney,
 } from "@tabler/icons-react";
-import data from "../data.json";
 
 export default function FinancePage() {
-  const [finance] = useState(data.finance);
+  const { data: financeData, isLoading } = useQuery({
+    queryKey: ["finance"],
+    queryFn: () => api.get("/api/admin/finance"),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-black">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+      </div>
+    );
+  }
+
+  const finance = financeData || {
+    totalRevenue: 0,
+    trainerFees: 0,
+    netProfit: 0,
+    transactions: [],
+  };
 
   return (
     <SidebarProvider
@@ -104,7 +123,7 @@ export default function FinancePage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {finance.transactions.map((tx) => (
+                {finance.transactions.map((tx: any) => (
                   <TableRow
                     key={tx.id}
                     className="border-zinc-800 hover:bg-zinc-800/30 transition-colors"

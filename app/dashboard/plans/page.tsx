@@ -30,27 +30,38 @@ import {
   IconClock,
   IconTarget,
 } from "@tabler/icons-react";
-import data from "../data.json";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { toast } from "sonner";
 
 export default function PlansPage() {
-  const [plans, setPlans] = useState(data.plans);
+  const queryClient = useQueryClient();
   const [newPlan, setNewPlan] = useState({
-    title: "",
-    type: "Workout",
-    goal: "",
+    planName: "",
+    planType: "basic",
+    fees: "",
     duration: "",
   });
 
-  const addPlan = () => {
-    const plan = {
-      id: `p${plans.length + 1}`,
-      ...newPlan,
-    };
-    setPlans([...plans, plan]);
-    setNewPlan({ title: "", type: "Workout", goal: "", duration: "" });
-    toast.success("New plan created");
-  };
+  const { data: plansData, isLoading: plansLoading } = useQuery({
+    queryKey: ["plans"],
+    queryFn: () => api.get("/api/admin/plans"),
+  });
+
+  const addPlanMutation = useMutation({
+    mutationFn: (data: any) => api.post("/api/admin/plans", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["plans"] });
+      toast.success("New plan created");
+      setNewPlan({ planName: "", planType: "basic", fees: "", duration: "" });
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Failed to create plan");
+    },
+  });
+
+  const plans = plansData?.data || [];
+  const loading = plansLoading;
 
   return (
     <SidebarProvider
@@ -84,11 +95,11 @@ export default function PlansPage() {
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
                   <div className="grid grid-cols-4 items-center gap-4">
-                    <Label className="text-right">Title</Label>
+                    <Label className="text-right">Name</Label>
                     <Input
-                      value={newPlan.title}
+                      value={newPlan.planName}
                       onChange={(e) =>
-                        setNewPlan({ ...newPlan, title: e.target.value })
+                        setNewPlan({ ...newPlan, planName: e.target.value })
                       }
                       className="col-span-3 bg-zinc-900 border-zinc-700"
                     />
@@ -96,44 +107,56 @@ export default function PlansPage() {
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label className="text-right">Type</Label>
                     <Select
-                      onValueChange={(v) => setNewPlan({ ...newPlan, type: v })}
+                      value={newPlan.planType}
+                      onValueChange={(v) => setNewPlan({ ...newPlan, planType: v })}
                     >
                       <SelectTrigger className="col-span-3 bg-zinc-900 border-zinc-700">
-                        <SelectValue placeholder="Workout" />
+                        <SelectValue placeholder="basic" />
                       </SelectTrigger>
-                      <SelectContent className="bg-zinc-900 border-zinc-700 text-white">
-                        <SelectItem value="Workout">Workout</SelectItem>
-                        <SelectItem value="Diet">Diet</SelectItem>
-                        <SelectItem value="Hybrid">Hybrid</SelectItem>
+                      <SelectContent className="bg-zinc-950 border-zinc-800 text-zinc-100">
+                        <SelectItem value="basic">Basic</SelectItem>
+                        <SelectItem value="standard">Standard</SelectItem>
+                        <SelectItem value="premium">Premium</SelectItem>
+                        <SelectItem value="custom">Custom</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
-                    <Label className="text-right">Goal</Label>
+                    <Label className="text-right">Fees</Label>
                     <Input
-                      value={newPlan.goal}
+                      type="number"
+                      value={newPlan.fees}
                       onChange={(e) =>
-                        setNewPlan({ ...newPlan, goal: e.target.value })
+                        setNewPlan({ ...newPlan, fees: e.target.value })
                       }
-                      placeholder="e.g. Fat Loss"
+                      placeholder="e.g. 500"
                       className="col-span-3 bg-zinc-900 border-zinc-700"
                     />
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
-                    <Label className="text-right">Duration</Label>
+                    <Label className="text-right">Duration (Days)</Label>
                     <Input
+                      type="number"
                       value={newPlan.duration}
                       onChange={(e) =>
                         setNewPlan({ ...newPlan, duration: e.target.value })
                       }
-                      placeholder="e.g. 12 Weeks"
+                      placeholder="e.g. 30"
                       className="col-span-3 bg-zinc-900 border-zinc-700"
                     />
                   </div>
                 </div>
                 <DialogFooter>
-                  <Button onClick={addPlan} className="bg-white text-black">
-                    Save Plan
+                  <Button
+                    onClick={() => addPlanMutation.mutate({
+                      ...newPlan,
+                      fees: Number(newPlan.fees),
+                      duration: Number(newPlan.duration)
+                    })}
+                    className="bg-white text-black"
+                    disabled={addPlanMutation.isPending}
+                  >
+                    {addPlanMutation.isPending ? "Saving..." : "Save Plan"}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -141,46 +164,45 @@ export default function PlansPage() {
           </div>
 
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {plans.map((plan) => (
+            {plans.map((plan: any) => (
               <div
-                key={plan.id}
+                key={plan._id}
                 className="group relative rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 backdrop-blur-sm transition-all hover:border-zinc-700 hover:shadow-2xl"
               >
                 <div className="flex items-start justify-between mb-4">
                   <div
-                    className={`p-3 rounded-xl border ${
-                      plan.type === "Workout"
-                        ? "bg-orange-500/10 border-orange-500/20 text-orange-400"
-                        : "bg-lime-500/10 border-lime-500/20 text-lime-400"
-                    }`}
+                    className={`p-3 rounded-xl border ${plan.planType === "premium"
+                      ? "bg-orange-500/10 border-orange-500/20 text-orange-400"
+                      : "bg-lime-500/10 border-lime-500/20 text-lime-400"
+                      }`}
                   >
-                    {plan.type === "Workout" ? (
+                    {plan.planType === "premium" ? (
                       <IconBarbell className="h-6 w-6" />
                     ) : (
                       <IconSalad className="h-6 w-6" />
                     )}
                   </div>
                   <span className="text-zinc-500 text-xs font-mono">
-                    #{plan.id}
+                    #{plan._id}
                   </span>
                 </div>
 
                 <h3 className="text-xl font-bold text-white mb-2">
-                  {plan.title}
+                  {plan.planName}
                 </h3>
 
                 <div className="space-y-3">
                   <div className="flex items-center text-sm text-zinc-400">
                     <IconTarget className="h-4 w-4 mr-2 text-zinc-600" />
                     <span>
-                      Goal: <span className="text-zinc-200">{plan.goal}</span>
+                      Fees: <span className="text-zinc-200">Rs. {plan.fees}</span>
                     </span>
                   </div>
                   <div className="flex items-center text-sm text-zinc-400">
                     <IconClock className="h-4 w-4 mr-2 text-zinc-600" />
                     <span>
                       Duration:{" "}
-                      <span className="text-zinc-200">{plan.duration}</span>
+                      <span className="text-zinc-200">{plan.duration} Days</span>
                     </span>
                   </div>
                 </div>
