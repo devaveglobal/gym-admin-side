@@ -51,7 +51,7 @@ export default function TraineesPage() {
   const [assignment, setAssignment] = useState({
     traineeId: "",
     trainerId: "",
-    trainerFee: "",
+    trainerFees: "",
   });
 
   const { data: traineesData, isLoading: traineesLoading } = useQuery({
@@ -73,7 +73,7 @@ export default function TraineesPage() {
   const { data: trainersData } = useQuery({
     queryKey: ["trainers"],
     queryFn: () => api.get("/api/admin/trainers"),
-    select: (data: any) => data.map((t: any) => ({ id: t._id, name: t.name })),
+    select: (data: any) => data.data.map((t: any) => ({ id: t._id, name: t.name })),
   });
 
   const { data: plansData } = useQuery({
@@ -100,7 +100,7 @@ export default function TraineesPage() {
   });
 
   const assignTrainerMutation = useMutation({
-    mutationFn: (data: any) => api.put(`/api/trainee/profile`, data),
+    mutationFn: (data: any) => api.put(`/api/admin/assign-trainer`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["trainees"] });
       toast.success("Trainer assigned successfully");
@@ -112,9 +112,9 @@ export default function TraineesPage() {
 
   const trainees = traineesData || [];
   const trainers = trainersData || [];
-  const plans = plansData || [];
+  const plans = plansData?.data || [];
   const loading = traineesLoading;
-
+console.log(trainers)
   return (
     <SidebarProvider
       style={
@@ -197,11 +197,11 @@ export default function TraineesPage() {
                         <Input
                           type="number"
                           placeholder="1500"
-                          value={assignment.trainerFee}
+                          value={assignment.trainerFees}
                           onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                             setAssignment({
                               ...assignment,
-                              trainerFee: e.target.value,
+                              trainerFees: e.target.value,
                             })
                           }
                           className="col-span-3 bg-zinc-900 border-zinc-700"
@@ -214,7 +214,7 @@ export default function TraineesPage() {
                   </div>
                   <DialogFooter>
                     <Button
-                      onClick={() => assignTrainerMutation.mutate(assignment)}
+                      onClick={() => assignTrainerMutation.mutate({ ...assignment, trainerFees: Number(assignment.trainerFees) })}
                       className="bg-primary text-primary-foreground hover:bg-primary/90"
                       disabled={assignTrainerMutation.isPending}
                     >
@@ -283,7 +283,7 @@ export default function TraineesPage() {
                           <SelectValue placeholder="Select Plan" />
                         </SelectTrigger>
                         <SelectContent className="bg-zinc-900 border-zinc-700 text-white">
-                          {plans.map((plan: any) => (
+                          {(plans||[])?.map((plan: any) => (
                             <SelectItem key={plan._id} value={plan._id}>
                               {plan.title}
                             </SelectItem>
@@ -329,7 +329,7 @@ export default function TraineesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {trainees.map((trainee) => (
+                {trainees.map((trainee:any) => (
                   <TableRow
                     key={trainee.id}
                     className="border-zinc-800 hover:bg-zinc-800/30 transition-colors"
@@ -340,7 +340,7 @@ export default function TraineesPage() {
                           <IconUser className="h-5 w-5 text-zinc-400" />
                         </div>
                         <div className="flex flex-col">
-                          <span className="text-zinc-100">{trainee.name}</span>
+                          <span className="text-zinc-100">{trainee?.userId?.name}</span>
                           <span className="text-xs text-zinc-500">
                             {trainee.email}
                           </span>

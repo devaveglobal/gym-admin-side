@@ -38,7 +38,7 @@ export default function LoginPage() {
       const data = await response.json();
 
       if (response.ok) {
-        localStorage.setItem("token", data.data.accessToken);
+        localStorage.setItem("token", data.data.token);
         toast.success("Login successful");
         router.push("/dashboard");
       } else {
